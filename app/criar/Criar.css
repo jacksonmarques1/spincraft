@@ -1,0 +1,57 @@
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.import-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tab {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 15px;
+  background: white;
+  font-weight: 800;
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: white;
+}
+
+.mode-preview {
+  padding: 20px;
+  background: var(--sky);
+  border-radius: 16px;
+}
+
+.mode-preview p {
+  color: #50617f;
+  line-height: 1.45;
+}
+
+.classroom-quiz {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 18px;
+  border-left: 4px solid var(--blue);
+  background: var(--sky);
+}
+
+.classroom-quiz h3,
+.classroom-quiz p {
+  margin: 0;
+}
+
+.classroom-quiz p {
+  margin-top: 5px;
+  line-height: 1.5;
+}

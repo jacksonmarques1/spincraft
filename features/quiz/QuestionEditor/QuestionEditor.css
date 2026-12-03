@@ -1,0 +1,38 @@
+.question-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  display: grid;
+  gap: 13px;
+  background: #fcfdff;
+}
+
+.question-card strong {
+  font-size: .84rem;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.choice-edit {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.choice-edit input[type=text] {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #b9c5d9;
+  border-radius: 9px;
+  padding: 9px;
+}
+
+@media (max-width:600px) {
+  .choice-grid {
+    grid-template-columns: 1fr;
+  }
+}
