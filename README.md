@@ -1,54 +1,62 @@
-# Spincraft no Dokploy
+# Spincraft
 
-O projeto contém a aplicação completa. O processo iniciado por `server.mjs` atende as páginas Next.js, a API e as conexões Socket.IO na porta 3000. O SQLite grava as salas e respostas em um volume persistente. Os estudos individuais salvos no navegador dependem do endereço usado pelo estudante.
+**Quizzes ao vivo, roletas e ferramentas de estudo individual.**
 
-## Dentro do seu projeto
+O Spincraft nasceu de uma roleta para sorteios em sala. A ideia evoluiu para uma plataforma em que cada participante pode responder pelo celular, enquanto quem conduz a atividade acompanha as escolhas do grupo e identifica o que vale revisar.
 
-~~~text
-Projects → Spincraft → ambiente escolhido (por exemplo, Production)
-  Docker Compose: site
-    Serviço: spincraft        interface, API e salas ao vivo
-    Volume: dados             montado em /app/data
-      spincraft.sqlite        banco criado na primeira inicialização
-~~~
+![Identidade visual do Spincraft com a roleta do projeto](public/social/spincraft-preview-v1.png)
 
-## Publicar pelo GitHub
+[Apresentação do projeto](https://spincraft-apresentacao.vercel.app/) · [Guia de publicação no Dokploy](docs/deploy.md)
 
-1. Extraia o ZIP no computador e crie um repositório privado no GitHub. Pelo navegador, abra **Add file → Upload files** e arraste primeiro a pasta `app` inteira. Confirme em **Commit changes**. No segundo envio, arraste as demais pastas e os arquivos da raiz. Inclua os arquivos de configuração com ponto inicial. O primeiro lote tem 41 arquivos e o segundo, 77. Ao terminar, `app/`, `public/`, `compose.yaml`, `Dockerfile` e `package.json` devem aparecer diretamente na raiz do repositório.
-2. No Dokploy, autorize o provedor GitHub a acessar esse repositório. Entre no projeto **Spincraft** que você já criou, selecione o ambiente e crie um recurso **Docker Compose** chamado **site**. Se houver uma escolha entre Compose e Stack, selecione **Docker Compose**.
-3. Em **General / Source**, escolha GitHub, o repositório e a branch que você publicou. No caminho do Compose, informe **./compose.yaml**. Salve. O Dockerfile instala a versão de pnpm do projeto e usa o arquivo de versões fixadas para instalar as dependências e compilar o site. A VPS precisa de acesso aos registros de pacotes e de imagens.
-4. Em **Environment**, cadastre uma nova `GEMINI_API_KEY` se for usar o Gemini. Os outros provedores são opcionais. Para uma instalação nova, o volume padrão é `spincraft-dokploy-dados`. Uma segunda instalação de teste no mesmo servidor deve usar um nome próprio em `SPINCRAFT_VOLUME`. Use uma instância da aplicação por arquivo SQLite.
-5. Em **Domains**, adicione um endereço de teste que aponte para a VPS. Use serviço **spincraft**, porta interna **3000** e HTTPS. Salve e clique em **Deploy**. O Dokploy configura o roteamento durante o deploy. Se a instalação receber um erro de permissão de escrita, confira o proprietário do diretório de dados; o processo roda como o usuário `node`.
-6. Confira **Deployments** e **Logs** do recurso. No endereço HTTPS, abra uma sala, entre com o celular, responda a uma questão e confira o placar. Reabra a mesma sala após um novo deploy e confira se o voto continua lá. Para mostrar os arquivos do banco, use **Docker → Volumes → spincraft-dokploy-dados** (o nome e a posição do explorador podem variar por versão).
+## Funcionalidades
 
-## Começar com um banco novo
+| Recurso | Como funciona |
+| --- | --- |
+| Quiz ao vivo | O anfitrião abre a sala e compartilha o PIN ou QR Code. A turma responde pelo celular e acompanha o gabarito, a distribuição das respostas e o ranking. |
+| Roleta | Sorteia opções livres, participantes da sala ou o tema da próxima pergunta. |
+| Estudo individual | Oferece flashcards e simulados a partir de um tema ou material de estudo. O progresso individual fica no navegador. |
+| Criação de atividades | Permite escrever perguntas, partir de modelos prontos e revisar sugestões geradas pelo Gemini quando a integração está configurada. |
+| Resultados | Reúne respostas e pontuações da sala para ajudar o anfitrião a identificar dúvidas recorrentes. |
 
-No primeiro deploy, a aplicação cria o arquivo e aplica os scripts em `migrations/`. O volume persiste quando o contêiner é substituído. Para preservar o banco, mantenha o nome do volume e deixe desmarcada qualquer opção de remover volumes. Guarde backups em outro local. Um repositório do código não é backup das respostas.
+## Arquitetura
 
-## Migrar os dados da instalação anterior
+O servidor Node.js em [`server.mjs`](server.mjs) atende as páginas Next.js, a API e as conexões Socket.IO pela mesma porta. A interface usa React e TypeScript. O servidor controla o prazo da rodada, valida as respostas e atualiza o estado da sala. O SQLite persiste as salas, os participantes e os votos. No Dokploy, o banco fica em um volume dedicado, montado em `/app/data`.
 
-O registro da instalação anterior indica `/opt/spincraft/data/spincraft.sqlite`. Após o alerta de malware, faça a recuperação em ambiente isolado e use no novo servidor uma cópia confiável dos dados e novas credenciais. Preserve o disco e os backups originais. A recuperação desta aplicação não exige restaurar a VPS inteira.
+## Estrutura do repositório
 
-1. Obtenha um backup SQLite consistente. Se o banco de origem estiver em uso, use a operação de backup do SQLite. Exemplo em uma cópia de recuperação, com a ferramenta sqlite3 instalada e um caminho de destino novo:
+| Pasta | Conteúdo |
+| --- | --- |
+| [`app/`](app/) | Páginas da aplicação e rotas HTTP do Next.js. A API fica em [`app/api/`](app/api/) e a sala do quiz em [`app/sala/[pin]/`](app/sala/%5Bpin%5D/). |
+| [`components/`](components/) | Componentes compartilhados do site, como cabeçalho, rodapé e seletor de tema. |
+| [`features/`](features/) | Regras e componentes de quiz, salas, roleta, estudos, jogos, relatórios e integrações de conteúdo e IA. |
+| [`lib/`](lib/) | Utilitários de validação, respostas HTTP e composição dos links de entrada das salas. |
+| [`migrations/`](migrations/) | Scripts SQL executados na inicialização para criar e atualizar o esquema do SQLite. |
+| [`public/`](public/) | Imagens, capas, fontes e vídeo servidos diretamente pelo site. |
+| [`styles/`](styles/) | Estilos-base, temas, regras responsivas e fontes da interface. |
+| [`tests/`](tests/) | Testes automatizados de regras e integrações, além de um roteiro de verificação HTTP. |
+| [`licenses/`](licenses/) | Avisos de licença de componentes de terceiros. |
+| [`docs/`](docs/) | Instruções de publicação, persistência e restauração do banco no Dokploy. |
 
-   ~~~sh
-   sqlite3 /opt/spincraft/data/spincraft.sqlite ".backup '/caminho/seguro/spincraft-backup.sqlite'"
-   sqlite3 /caminho/seguro/spincraft-backup.sqlite 'PRAGMA integrity_check;'
-   ~~~
+Os arquivos [`Dockerfile`](Dockerfile) e [`compose.yaml`](compose.yaml) definem, respectivamente, a imagem de produção e o serviço com o volume do SQLite.
 
-   Espere a resposta `ok`. Ao recuperar arquivos de um disco parado, leve o diretório de dados completo para a área isolada, incluindo o arquivo WAL, se existir, e gere a cópia consistente a partir dali. Copiar só o arquivo principal de um banco ativo pode deixar votos recentes para trás. A checagem de integridade verifica a estrutura do banco; a procedência da cópia também importa.
+## Desenvolvimento local
 
-2. No servidor de destino limpo, escolha um **volume novo e vazio**. O exemplo abaixo usa `spincraft-restaurado-01`. Se esse nome já existir, escolha outro. Copie seu backup consistente para um diretório privado e indique seu caminho absoluto no comando. Execute no servidor que receberá o serviço.
+Use **Node.js 24** e **pnpm 11.15.1**.
 
-   ~~~sh
-   docker volume create spincraft-restaurado-01
-   docker run --rm --mount type=volume,src=spincraft-restaurado-01,dst=/destino --mount type=bind,src=/caminho/seguro/spincraft-backup.sqlite,dst=/backup.sqlite,readonly node:24-bookworm-slim sh -ec 'test -f /backup.sqlite && test -z "$(ls -A /destino)" && cp /backup.sqlite /destino/spincraft.sqlite && chown node:node /destino /destino/spincraft.sqlite'
-   ~~~
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-3. Antes de iniciar a aplicação com os dados recuperados, defina `SPINCRAFT_VOLUME=spincraft-restaurado-01` em **Environment** e faça o deploy. Ao abrir esse banco, a aplicação aplica apenas as migrações pendentes. Compare a quantidade de registros com a cópia de origem e teste uma sala ainda válida. Salas expiradas seguem a regra normal de expiração do aplicativo.
-4. Depois de validar o endereço de teste, programe a troca de `sprincraft.online`. Se ainda houver uma rota manual do Spincraft no proxy, coordene a substituição para evitar duas rotas para o mesmo domínio. Restrinja qualquer mudança ao domínio do Spincraft.
+Abra [localhost:3000](http://localhost:3000). Para habilitar integrações, use [`.env.example`](.env.example) como referência e preencha as chaves em `.env.local`. O aplicativo cria o banco local em `data/spincraft.sqlite` na primeira inicialização.
 
-## Referência do painel
+| Comando | Finalidade |
+| --- | --- |
+| `pnpm test` | Executa os testes automatizados. |
+| `pnpm lint` | Analisa o código com ESLint. |
+| `pnpm build` | Compila a aplicação para produção. |
+| `pnpm start` | Inicia o servidor após a compilação. |
 
-- [Docker Compose no Dokploy](https://docs.dokploy.com/docs/core/docker-compose)
-- [Domínios do Docker Compose](https://docs.dokploy.com/docs/core/docker-compose/domains)
+## Produção no Dokploy
+
+O recurso **Compose** usa a branch `main`, o caminho `./compose.yaml`, o serviço `spincraft` e a porta interna `3000`. Consulte as instruções de configuração do domínio, variáveis de ambiente e migração do SQLite. [Guia de publicação](docs/deploy.md)
