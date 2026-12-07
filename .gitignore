@@ -38,6 +38,9 @@ yarn-error.log*
 # local SQLite data
 /data/
 
+.open-next/
+.wrangler/
+.dev.vars*
 # vercel
 .vercel
 

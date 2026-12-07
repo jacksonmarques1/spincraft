@@ -9,7 +9,10 @@
     "build": "next build",
     "start": "node --use-system-ca server.mjs --production",
     "lint": "eslint",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "cf:build": "node --env-file=cloudflare/build.env node_modules/@opennextjs/cloudflare/dist/cli/index.js build",
+    "cf:preview": "wrangler dev",
+    "cf:deploy": "pnpm cf:build && wrangler deploy"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -19,6 +22,7 @@
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "1.20.20",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -26,6 +30,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "4.171.1"
   }
 }

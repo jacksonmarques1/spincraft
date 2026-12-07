@@ -13,7 +13,7 @@ import { Ranking, VoteChart, VoteCounter, type Standing } from './RoundBoard';
 import './Sala.css';
 
 type Question = { id: string; prompt: string; kind: string; choices: string[]; correct?: number; image: string; imageAlt: string; source?: { name: string; attribution: string; url: string; generated?: boolean } };
-type State = { answered:number; roundSize:number; votes:number[]|null; ranking:Standing[]|null; actorId:string|null; studentWheel:boolean; joinUrl:string|null; pin:string; title:string; mode:string; phase:string; role:'host'|'player'; participants:{id:string;nickname:string}[]; options:WheelOption[]; question:Question|null; topic:string|null; currentResult:string|null; currentResultLabel:string|null; openedAt:number|null; deadline:number|null; revealed:boolean; bonusRound:boolean; usedCount:number; totalCount:number; settings:{duration:number;combo:boolean;bonusRound:boolean}; mine:{choice:number;elapsed_ms:number;correct:number|null;base_points:number;speed_points:number;combo_points:number;round_points:number}|null; expiresAt:number|null; updatedAt:number };
+type State = { realtime?: 'websocket'; answered:number; roundSize:number; votes:number[]|null; ranking:Standing[]|null; actorId:string|null; studentWheel:boolean; joinUrl:string|null; pin:string; title:string; mode:string; phase:string; role:'host'|'player'; participants:{id:string;nickname:string}[]; options:WheelOption[]; question:Question|null; topic:string|null; currentResult:string|null; currentResultLabel:string|null; openedAt:number|null; deadline:number|null; revealed:boolean; bonusRound:boolean; usedCount:number; totalCount:number; settings:{duration:number;combo:boolean;bonusRound:boolean}; mine:{choice:number;elapsed_ms:number;correct:number|null;base_points:number;speed_points:number;combo_points:number;round_points:number}|null; expiresAt:number|null; updatedAt:number };
 type Socket = { on:(event:string, callback:()=>void)=>void; emit:(event:string,pin:string,callback:(result:{ok:boolean})=>void)=>void; disconnect:()=>void };
 declare global { interface Window { io?: () => Socket } }
 
@@ -30,6 +30,9 @@ function RoomContent() {
   const [socketReady, setSocketReady] = useState(false);
   const [now, setNow] = useState(0);
   const [animated, setAnimated] = useState(true);
+  const cloudConnected = useRef(false);
+  const usesWebSocket = state?.realtime === 'websocket';
+  const roomEnded = state?.phase === 'ended';
   const dialog = useRef<HTMLDialogElement>(null);
   const questionId = useRef<string|null>(null);
   const refresh = useCallback(async () => {
@@ -42,7 +45,46 @@ function RoomContent() {
     } catch (issue) { setOffline(true); setError(issue instanceof Error ? issue.message : 'Sem conexão com a sala.'); }
     finally { setLoading(false); }
   }, [pin]);
-  useEffect(() => { const first = setTimeout(() => void refresh(), 0); const poll = setInterval(() => void refresh(), 3000); const clock = setInterval(() => setNow(Date.now()), 500); return () => { clearTimeout(first); clearInterval(poll); clearInterval(clock); }; }, [refresh]);
+  useEffect(() => {
+    const first = setTimeout(() => void refresh(), 0);
+    const clock = setInterval(() => setNow(Date.now()), 500);
+    return () => { clearTimeout(first); clearInterval(clock); };
+  }, [refresh]);
+  useEffect(() => {
+    if (roomEnded) return;
+    const poll = setInterval(() => {
+      if (!cloudConnected.current) void refresh();
+    }, usesWebSocket ? 8000 : 3000);
+    return () => clearInterval(poll);
+  }, [refresh, roomEnded, usesWebSocket]);
+  useEffect(() => {
+    if (!usesWebSocket || roomEnded) return;
+    let socket: WebSocket;
+    let retry: ReturnType<typeof setTimeout>;
+    let active = true;
+    function connect() {
+      const url = new URL(`/api/rooms/${pin}/events`, location.href);
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      socket = new WebSocket(url);
+      socket.addEventListener('open', () => {
+        cloudConnected.current = true;
+        void refresh();
+      });
+      socket.addEventListener('message', () => void refresh());
+      socket.addEventListener('close', () => {
+        if (!active) return;
+        cloudConnected.current = false;
+        retry = setTimeout(connect, 2000);
+      });
+    }
+    connect();
+    return () => {
+      active = false;
+      cloudConnected.current = false;
+      clearTimeout(retry);
+      socket.close();
+    };
+  }, [pin, refresh, roomEnded, usesWebSocket]);
   useEffect(() => { if (!socketReady || !window.io) return; const socket = window.io(); socket.on('connect', () => { setOffline(false); socket.emit('room:join', pin, () => void refresh()); }); socket.on('room:changed', () => void refresh()); socket.on('disconnect', () => setOffline(true)); return () => socket.disconnect(); }, [socketReady,pin,refresh]);
   async function run(action:string, extra:Record<string,unknown>={}) {
     setBusy(true); setError('');
@@ -98,7 +140,7 @@ function RoomContent() {
       </div>}{state.participants.length ? <ul className="people">{state.participants.map((person) => <li key={person.id}>{person.nickname}</li>)}</ul> : <p className="muted">Ninguém entrou ainda.{showEntryInfo && ' Compartilhe o PIN.'}</p>}{wheelQuiz && host && state.phase !== 'ended' && (!question || (state.revealed && state.usedCount < state.totalCount)) && <button className="button secondary" disabled={busy} onClick={() => void run('end')}>Encerrar atividade</button>}{showEntryInfo && <div className="notice">O PIN serve para entrar. Apenas a sessão do criador controla a atividade.</div>}{state.phase === 'ended' && state.expiresAt && <p className="muted">Relatório disponível até {new Date(state.expiresAt).toLocaleDateString('pt-BR')}.</p>}</aside></div>
     </div></>;
   return <main className={presenting ? 'host-question-page' : 'page'}>
-    <Script src="/socket.io/socket.io.js" strategy="afterInteractive" onLoad={() => setSocketReady(true)}/>
+    {!usesWebSocket && <Script src="/socket.io/socket.io.js" strategy="afterInteractive" onLoad={() => setSocketReady(true)}/>}
     {offline && <div className="notice warning" role="status">Conexão instável. Tentando recuperar a sala…</div>}{error && <div className="notice error" role="alert">{error}</div>}
     {presenting && question ? <HostQuestion key={question.id} number={state.usedCount} total={state.totalCount}
       prompt={question.prompt} illustration={illustration} choices={question.choices} result={roundResult}
